@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SKIES — Weather Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0e1a;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.09);
+      --border-bright: rgba(255,255,255,0.2);
+      --text: #f0ede8;
+      --muted: rgba(240,237,232,0.45);
+      --accent: #c8a97e;
+      --accent-dim: rgba(200,169,126,0.15);
+      --danger: rgba(255,90,90,0.8);
+    }
+
+    html { height: 100%; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      font-family: 'Outfit', sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 10% 0%, rgba(100,130,200,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 90% 100%, rgba(200,169,126,0.06) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: -50%;
+      width: 200%; height: 200%;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      opacity: 0.5;
+      pointer-events: none;
+      z-index: 0;
+      animation: grain 12s steps(8) infinite;
+    }
+    @keyframes grain { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-2%,-2%)} 40%{transform:translate(2%,1%)} 60%{transform:translate(-1%,3%)} 80%{transform:translate(3%,-1%)} }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 32px 80px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 48px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 40px;
+      letter-spacing: 0.14em;
+      color: var(--text);
+    }
+    .logo em { color: var(--accent); font-style: italic; }
+    .header-right { text-align: right; }
+    .header-date {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .edit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(200,169,126,0.3);
+      border-radius: 10px;
+      padding: 9px 18px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .edit-btn:hover { background: rgba(200,169,126,0.24); border-color: rgba(200,169,126,0.55); }
+
+    /* Grid */
+    .city-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 680px) {
+      .city-grid { grid-template-columns: 1fr; }
+      header { flex-direction: column; align-items: flex-start; gap: 16px; }
+      .header-right { text-align: left; }
+      .page { padding: 24px 18px 60px; }
+      .logo { font-size: 32px; }
+    }
+
+    /* Card */
+    .city-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px 24px 22px;
+      min-height: 210px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, transform 0.25s, box-shadow 0.3s;
+      animation: cardIn 0.45s cubic-bezier(0.16,1,0.3,1) both;
+    }
+    .city-card:nth-child(1) { animation-delay: 0.04s; }
+    .city-card:nth-child(2) { animation-delay: 0.10s; }
+    .city-card:nth-child(3) { animation-delay: 0.16s; }
+    .city-card:nth-child(4) { animation-delay: 0.22s; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .city-card:hover {
+      border-color: var(--border-bright);
+      transform: translateY(-3px);
+      box-shadow: 0 20px 56px rgba(0,0,0,0.35);
+    }
+
+    .city-card::before {
+      content: '';
+      position: absolute;
+      top: -50px; right: -50px;
+      width: 180px; height: 180px;
+      border-radius: 50%;
+      background: var(--card-glow, rgba(100,130,200,0.07));
+      filter: blur(50px);
+      pointer-events: none;
+      transition: background 1.2s;
+    }
+
+    /* Empty */
+    .city-card.empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      border-style: dashed;
+      border-color: rgba(255,255,255,0.08);
+    }
+    .city-card.empty:hover { border-color: var(--accent); }
+    .empty-icon { font-size: 26px; opacity: 0.35; }
+    .empty-label {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Loading */
+    .city-card.loading { display: flex; justify-content: center; align-items: center; }
+    .mini-spinner {
+      width: 26px; height: 26px;
+      border: 2px solid rgba(255,255,255,0.1);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Weather content */
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    .card-city {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+    .card-country {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .card-icon { font-size: 32px; line-height: 1; }
+
+    .card-temp-row {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      margin-bottom: 5px;
+    }
+    .card-temp {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 68px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -3px;
+    }
+    .card-unit {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: capitalize;
+      letter-spacing: 0.04em;
+      margin-bottom: 16px;
+    }
+
+    .card-stats {
+      display: flex;
+      gap: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .stat { display: flex; flex-direction: column; gap: 2px; }
+    .stat-val { font-size: 13px; font-weight: 500; }
+    .stat-lbl { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+    /* Remove btn */
+    .card-remove {
+      position: absolute;
+      top: 12px; right: 12px;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s, background 0.2s, color 0.2s;
+    }
+    .city-card:hover .card-remove { opacity: 1; }
+    .card-remove:hover { background: rgba(255,80,80,0.14); color: var(--danger); border-color: rgba(255,80,80,0.3); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: #111624;
+      border: 1px solid var(--border-bright);
+      border-radius: 22px;
+      padding: 36px 30px 32px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.55);
+      transform: translateY(14px) scale(0.98);
+      transition: transform 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+
+    .modal-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 28px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 26px;
+    }
+
+    .slot-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+    .slot-row { display: flex; align-items: center; gap: 10px; }
+    .slot-num {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 18px;
+      color: var(--accent);
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .slot-input {
+      flex: 1;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .slot-input::placeholder { color: var(--muted); }
+    .slot-input:focus { border-color: var(--accent); background: rgba(255,255,255,0.08); }
+
+    .slot-clear {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .slot-clear:hover { background: rgba(255,80,80,0.1); color: var(--danger); border-color: rgba(255,80,80,0.3); }
+
+    .modal-error {
+      font-size: 12px;
+      color: var(--danger);
+      min-height: 18px;
+      margin-bottom: 18px;
+      letter-spacing: 0.04em;
+    }
+
+    .modal-actions { display: flex; gap: 10px; }
+
+    .btn-primary {
+      flex: 1;
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: 12px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #0a0e1a;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      padding: 14px 20px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--border-bright); color: var(--text); }
+
+    /* Footer */
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 36px;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(240,237,232,0.18);
+    }
+    .footer-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: 0.4; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo">S<em>k</em>ies</div>
+    <div class="header-right">
+      <div class="header-date" id="headerDate">—</div>
+      <button class="edit-btn" id="editBtn">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M11.5 2.5l2 2L5 13H3v-2L11.5 2.5z"/>
+        </svg>
+        Edit Cities
+      </button>
+    </div>
+  </header>
+
+  <div class="city-grid" id="cityGrid"></div>
+
+  <div class="footer-row">
+    <div class="footer-dot"></div>
+    <span id="lastUpdated">—</span>
+    <div class="footer-dot"></div>
+  </div>
+
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-title">Your Cities</div>
+    <div class="modal-sub">Choose up to 4 cities to display on your dashboard.</div>
+    <div class="slot-list" id="slotList"></div>
+    <div class="modal-error" id="modalError"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancelBtn">Cancel</button>
+      <button class="btn-primary" id="saveBtn">Update Dashboard</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'skies_cities_v2';
+  const DEFAULTS = ['Manila', 'Tokyo', 'London', 'New York'];
+
+  const COND = {
+    Clear:        { icon: '☀️',  glow: 'rgba(255,210,80,0.13)' },
+    Clouds:       { icon: '☁️',  glow: 'rgba(160,180,200,0.1)' },
+    Rain:         { icon: '🌧️', glow: 'rgba(80,130,200,0.12)' },
+    Drizzle:      { icon: '🌦️', glow: 'rgba(100,160,210,0.1)' },
+    Thunderstorm: { icon: '⛈️', glow: 'rgba(80,80,170,0.14)' },
+    Snow:         { icon: '❄️',  glow: 'rgba(180,210,240,0.1)' },
+    Mist:         { icon: '🌫️', glow: 'rgba(160,170,180,0.08)' },
+    Haze:         { icon: '🌫️', glow: 'rgba(200,180,140,0.09)' },
+    Fog:          { icon: '🌁',  glow: 'rgba(160,170,180,0.08)' },
+    Smoke:        { icon: '🌫️', glow: 'rgba(120,120,120,0.09)' },
+  };
+
+  function getCities() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [...DEFAULTS]; }
+    catch { return [...DEFAULTS]; }
+  }
+
+  function saveCities(arr) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+  }
+
+  function updateDate() {
+    document.getElementById('headerDate').textContent =
+      new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' }).toUpperCase();
+  }
+
+  function fmtTime(unix, tz) {
+    const d = new Date((unix + tz) * 1000);
+    return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`;
+  }
+
+  async function fetchCity(city) {
+    const r = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Not found');
+    return d;
+  }
+
+  function removeCity(idx) {
+    const c = getCities();
+    c.splice(idx, 1);
+    saveCities(c);
+    renderGrid();
+  }
+
+  async function loadCard(card, city, idx) {
+    try {
+      const d = await fetchCity(city);
+      const m = COND[d.condition] || { icon: '🌤', glow: 'rgba(100,130,200,0.07)' };
+      card.classList.remove('loading');
+      card.style.setProperty('--card-glow', m.glow);
+      card.innerHTML = `
+        <button class="card-remove" title="Remove">✕</button>
+        <div class="card-top">
+          <div>
+            <div class="card-city">${d.city}</div>
+            <div class="card-country">${d.country}</div>
+          </div>
+          <div class="card-icon">${m.icon}</div>
+        </div>
+        <div class="card-temp-row">
+          <div class="card-temp">${d.temp}</div>
+          <div class="card-unit">°C</div>
+        </div>
+        <div class="card-desc">${d.description}</div>
+        <div class="card-stats">
+          <div class="stat"><div class="stat-val">${d.feels_like}°C</div><div class="stat-lbl">Feels like</div></div>
+          <div class="stat"><div class="stat-val">${d.humidity}%</div><div class="stat-lbl">Humidity</div></div>
+          <div class="stat"><div class="stat-val">${d.wind} m/s</div><div class="stat-lbl">Wind</div></div>
+          <div class="stat"><div class="stat-val">${fmtTime(d.sunrise, d.timezone)}</div><div class="stat-lbl">Sunrise</div></div>
+        </div>
+      `;
+      card.querySelector('.card-remove').addEventListener('click', e => { e.stopPropagation(); removeCity(idx); });
+    } catch(err) {
+      card.classList.remove('loading');
+      card.innerHTML = `
+        <button class="card-remove" title="Remove">✕</button>
+        <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:0.5;">
+          <div style="font-size:24px">⚠️</div>
+          <div style="font-size:13px">${city}</div>
+          <div style="font-size:11px;color:var(--muted)">${err.message}</div>
+        </div>
+      `;
+      card.querySelector('.card-remove').addEventListener('click', e => { e.stopPropagation(); removeCity(idx); });
+    }
+  }
+
+  function renderGrid() {
+    const cities = getCities();
+    const grid = document.getElementById('cityGrid');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < 4; i++) {
+      const city = cities[i] || null;
+      const card = document.createElement('div');
+      card.className = 'city-card ' + (city ? 'loading' : 'empty');
+      card.dataset.index = i;
+
+      if (!city) {
+        card.innerHTML = `<div class="empty-icon">＋</div><div class="empty-label">Add a city</div>`;
+        card.addEventListener('click', openModal);
+      } else {
+        card.innerHTML = `<div class="mini-spinner"></div>`;
+        loadCard(card, city, i);
+      }
+      grid.appendChild(card);
+    }
+
+    document.getElementById('lastUpdated').textContent =
+      `Updated ${new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`;
+  }
+
+  // ── Modal ──────────────────────────────────────────────────────
+  let isOpen = false;
+
+  function openModal() {
+    const cities = getCities();
+    const list = document.getElementById('slotList');
+    document.getElementById('modalError').textContent = '';
+    list.innerHTML = '';
+
+    for (let i = 0; i < 4; i++) {
+      const v = cities[i] || '';
+      const row = document.createElement('div');
+      row.className = 'slot-row';
+      row.innerHTML = `
+        <div class="slot-num">${i+1}</div>
+        <input class="slot-input" type="text" placeholder="City name…" value="${v}" autocomplete="off"/>
+        <button class="slot-clear" title="Clear">✕</button>
+      `;
+      row.querySelector('.slot-clear').addEventListener('click', () => row.querySelector('.slot-input').value = '');
+      list.appendChild(row);
+    }
+
+    const inputs = list.querySelectorAll('.slot-input');
+    inputs.forEach((inp, i) => {
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { i < inputs.length - 1 ? inputs[i+1].focus() : saveModal(); }
+      });
+    });
+
+    document.getElementById('modalBackdrop').classList.add('open');
+    isOpen = true;
+    setTimeout(() => inputs[0].focus(), 80);
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    isOpen = false;
+  }
+
+  function saveModal() {
+    const inputs = document.querySelectorAll('.slot-input');
+    const cities = [...inputs].map(i => i.value.trim()).filter(Boolean);
+    if (!cities.length) {
+      document.getElementById('modalError').textContent = 'Please add at least one city.';
+      return;
+    }
+    saveCities(cities);
+    closeModal();
+    renderGrid();
+  }
+
+  document.getElementById('editBtn').addEventListener('click', openModal);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  document.getElementById('saveBtn').addEventListener('click', saveModal);
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen) closeModal(); });
+
+  // Init
+  updateDate();
+  renderGrid();
+  setInterval(renderGrid, 10 * 60 * 1000); // refresh every 10 min
+</script>
+</body>
+</html>
