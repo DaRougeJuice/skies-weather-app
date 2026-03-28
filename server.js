@@ -1,15 +1,14 @@
+require('dotenv').config();
 const express = require("express");
 const path = require("path");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Your OpenWeatherMap API key — replace this with your own
-const OWM_API_KEY = process.env.OWM_API_KEY || "YOUR_API_KEY_HERE";
+const OWM_API_KEY = process.env.OWM_API_KEY;
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Proxy endpoint: /api/weather?city=Manila
 app.get("/api/weather", async (req, res) => {
   const city = req.query.city;
   if (!city) return res.status(400).json({ error: "City is required." });
